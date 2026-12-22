@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulasi Interaktif & Peta Besaran Fisik Mesin DC — Mesin Listrik 1</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e2e',
+                            925: '#0c1220',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #090d16;
+            color: #e2e8f0;
+        }
+        /* Animasi aliran arus listrik pada kabel SVG */
+        @keyframes flowForward {
+            to { stroke-dashoffset: -24; }
+        }
+        @keyframes flowBackward {
+            to { stroke-dashoffset: 24; }
+        }
+        .current-flow-fwd {
+            stroke-dasharray: 6 6;
+            animation: flowForward 0.65s linear infinite;
+        }
+        .current-flow-rev {
+            stroke-dasharray: 6 6;
+            animation: flowBackward 0.65s linear infinite;
+        }
+        @keyframes spinRotor {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .rotor-spin {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: spinRotor linear infinite;
+        }
+        /* Custom Range Slider */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            background: #1e293b;
+            height: 6px;
+            border-radius: 9999px;
+            border: 1px solid #334155;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            margin-top: -6px;
+            background-color: #38bdf8;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            border: 2px solid #0f172a;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
+            transition: transform 0.15s ease, background-color 0.15s ease;
+        }
+        input[type="range"]:hover::-webkit-slider-thumb {
+            transform: scale(1.15);
+            background-color: #7dd3fc;
+        }
+        .scada-card {
+            background: linear-gradient(180deg, rgba(21, 30, 46, 0.92) 0%, rgba(15, 23, 42, 0.96) 100%);
+            border: 1px solid rgba(51, 65, 85, 0.8);
+            box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.65);
+        }
+        .tab-active {
+            background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+            color: #ffffff;
+            border-color: #38bdf8;
+            box-shadow: 0 0 15px rgba(14, 165, 233, 0.35);
+        }
+        .callout-transition {
+            transition: opacity 0.25s ease;
+        }
+    </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+    <!-- HEADER & NAVIGASI -->
+    <header class="sticky top-0 z-30 border-b border-slate-800/90 bg-slate-950/85 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20 border border-sky-400/30">
+                        <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider rounded bg-sky-500/15 text-sky-400 border border-sky-500/30">Mesin Listrik 1</span>
+                            <span class="text-xs text-slate-400 hidden sm:inline">• SCADA Engineering Simulator</span>
+                        </div>
+                        <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">Simulasi &amp; Peta Besaran Fisik Mesin DC</h1>
+                    </div>
+                </div>
+
+                <!-- Navigasi Tab -->
+                <nav class="flex items-center gap-2 bg-slate-900/90 p-1.5 rounded-xl border border-slate-800" role="tablist">
+                    <button id="tab-btn-sim" onclick="switchTab('sim')" class="tab-active px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold border border-transparent transition-all flex items-center gap-2 cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                        </svg>
+                        <span>Simulasi &amp; Peta Besaran</span>
+                    </button>
+                    <button id="tab-btn-sum" onclick="switchTab('sum')" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-400 hover:text-white border border-transparent transition-all flex items-center gap-2 cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                        </svg>
+                        <span>Rangkuman Rumus &amp; Konsep Lengkap</span>
+                    </button>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- ========================================================= -->
+        <!-- TAB 1: SIMULASI INTERAKTIF & PETA BESARAN FISIK           -->
+        <!-- ========================================================= -->
+        <section id="tab-sim" class="space-y-6">
+
+            <!-- Toolbar Kontrol Utama -->
+            <div class="scada-card rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800">
+                        <button id="btn-mode-motor" onclick="setMode('motor')" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all bg-sky-600 text-white shadow cursor-pointer">Motor DC</button>
+                        <button id="btn-mode-gen" onclick="setMode('generator')" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-400 hover:text-white cursor-pointer">Generator DC</button>
+                    </div>
+                    <div class="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800">
+                        <button id="btn-type-shunt" onclick="setType('shunt')" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all bg-emerald-600 text-white shadow cursor-pointer">Shunt (Paralel)</button>
+                        <button id="btn-type-series" onclick="setType('series')" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-400 hover:text-white cursor-pointer">Seri</button>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3">
+                    <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/90 border border-slate-800 text-xs">
+                        <span id="status-dot" class="w-3 h-3 rounded-full bg-sky-400 animate-pulse shadow-[0_0_8px_#38bdf8]"></span>
+                        <span id="status-desc" class="text-slate-300 font-medium">Energi Listrik (Vₜ, Iₗ) ➔ Energi Mekanik (Tₛₕ, n)</span>
+                    </div>
+                    <button id="btn-toggle-callouts" onclick="toggleCallouts()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all bg-indigo-600/25 border-indigo-500 text-indigo-300 hover:bg-indigo-600/40 flex items-center gap-2 cursor-pointer">
+                        <span id="callout-dot" class="w-2.5 h-2.5 rounded-full bg-indigo-400"></span>
+                        <span>Callout Fisik</span>
+                    </button>
+                    <button onclick="resetDefaults()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-slate-700 bg-slate-900 text-slate-300 hover:text-white hover:border-slate-500 transition cursor-pointer">Reset</button>
+                </div>
+            </div>
+
+            <!-- Grid Utama: Panel 7 Slider + Diagram SVG -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+                <!-- Panel Kiri: 7 Slider Parameter SI -->
+                <div class="lg:col-span-4 scada-card rounded-2xl p-5 space-y-4">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                        <h2 class="text-sm font-bold text-white uppercase tracking-wider font-mono">Parameter Masukan (SI)</h2>
+                        <span class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-400 text-[10px] font-mono font-bold border border-sky-500/30">7 Slider</span>
+                    </div>
+
+                    <!-- 1. Tegangan Terminal -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <span class="text-slate-300 font-medium">1. Tegangan Terminal (<span class="font-mono text-sky-400">V<sub>t</sub></span>)</span>
+                            <span id="val-vt" class="font-mono font-bold text-sky-400">220 V</span>
+                        </div>
+                        <input id="slider-vt" type="range" min="100" max="440" step="5" value="220" oninput="updateSim()" class="w-full">
+                        <div class="flex justify-between text-[10px] font-mono text-slate-500"><span>100 V</span><span>440 V</span></div>
+                    </div>
+
+                    <!-- 2. Arus Sumber / Beban -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <span id="lbl-slider-il" class="text-slate-300 font-medium">2. Arus Sumber (<span class="font-mono text-amber-400">I<sub>L</sub></span>)</span>
+                            <span id="val-il" class="font-mono font-bold text-amber-400">22.0 A</span>
+                        </div>
+                        <input id="slider-il" type="range" min="2" max="60" step="0.5" value="22" oninput="updateSim()" class="w-full">
+                        <div class="flex justify-between text-[10px] font-mono text-slate-500"><span>2 A</span><span>60 A</span></div>
+                    </div>
+
+                    <!-- 3. Hambatan Jangkar -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <span class="text-slate-300 font-medium">3. Hambatan Jangkar (<span class="font-mono text-rose-400">R<sub>a</sub></span>)</span>
+                            <span id="val-ra" class="font-mono font-bold text-rose-400">0.5 Ω</span>
+                        </div>
+                        <input id="slider-ra" type="range" min="0.1" max="3.0" step="0.1" value="0.5" oninput="updateSim()" class="w-full">
+                        <div class="flex justify-between text-[10px] font-mono text-slate-500"><span>0.1 Ω</span><span>3.0 Ω</span></div>
+                    </div>
+
+                    <!-- 4. Hambatan Medan (Shunt / Seri) -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <span id="lbl-slider-rfield" class="text-slate-300 font-medium">4. Hambatan Medan Shunt (<span class="font-mono text-emerald-400">R<sub>sh</sub></span>)</span>
+                            <span id="val-rfield" class="font-mono font-bold text-emerald-400">110 Ω</span>
+                        </div>
+                        <input id="slider-rfield" type="range" min="50" max="300" step="5" value="110" oninput="updateSim()" class="w-full">
+                        <div class="flex justify-between text-[10px] font-mono text-slate-500"><span id="rfield-min">50 Ω</span><span id="rfield-max">300 Ω</span></div>
+                    </div>
+
+                    <!-- 5. Rugi Konstan -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <span class="text-slate-300 font-medium">5. Rugi Konstan (<span class="font-mono text-orange-400">P<sub>c</sub></span>)</span>
+                            <span id="val-pc" class="font-mono font-bold text-orange-400">300 W</span>
+                        </div>
+                        <input id="slider-pc" type="range" min="50" max="1000" step="25" value="300" oninput="updateSim()" class="w-full">
+                        <div class="flex justify-between text-[10px] font-mono text-slate-500"><span>50 W</span><span>1000 W</span></div>
+                    </div>
+
+                    <!-- 6. Kecepatan Putar -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <span class="text-slate-300 font-medium">6. Kecepatan Putar (<span class="font-mono text-indigo-400">n</span>)</span>
+                            <span id="val-n" class="font-mono font-bold text-indigo-400">1500 RPM</span>
+                        </div>
+                        <input id="slider-n" type="range" min="300" max="3000" step="50" value="1500" oninput="updateSim()" class="w-full">
+                        <div class="flex justify-between text-[10px] font-mono text-slate-500"><span>300 RPM</span><span>3000 RPM</span></div>
+                    </div>
+
+                    <!-- 7. Jatuh Tegangan Sikat -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <span class="text-slate-300 font-medium">7. Tegangan Sikat (<span class="font-mono text-purple-400">V<sub>sikat</sub></span>)</span>
+                            <span id="val-vsikat" class="font-mono font-bold text-purple-400">2.0 V</span>
+                        </div>
+                        <input id="slider-vsikat" type="range" min="0" max="6" step="0.5" value="2" oninput="updateSim()" class="w-full">
+                        <div class="flex justify-between text-[10px] font-mono text-slate-500"><span>0 V</span><span>6 V</span></div>
+                    </div>
+                </div>
+
+                <!-- Panel Kanan: Skema Rangkaian Ekivalen & Penampang Fisik -->
+                <div class="lg:col-span-8 space-y-6">
+
+                    <!-- Skema Rangkaian Ekivalen SVG -->
+                    <div class="scada-card rounded-2xl p-5">
+                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+                            <h2 id="svg-title" class="text-sm sm:text-base font-bold text-white">Skema Rangkaian Ekivalen: Motor DC Shunt (Paralel)</h2>
+                            <span id="eq-badge" class="px-3 py-1 rounded-lg bg-slate-950 border border-sky-500/40 font-mono text-xs font-bold text-sky-300 self-start">Vₜ = Eᵦ + Iₐ·Rₐ + Vₛᵢₖₐₜ</span>
+                        </div>
+
+                        <div class="w-full bg-slate-950/90 rounded-xl border border-slate-800 p-2 overflow-hidden">
+                            <svg viewBox="0 0 760 280" class="w-full h-auto" xmlns="http://www.w3.org/2000/svg">
+                                <!-- Terminal Sumber / Beban (Kiri) -->
+                                <rect x="20" y="95" width="96" height="90" rx="10" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+                                <text x="68" y="130" text-anchor="middle" fill="#94a3b8" font-size="11" font-family="Inter, sans-serif" id="lbl-vt-title">Sumber DC (Vt)</text>
+                                <text x="68" y="156" text-anchor="middle" fill="#38bdf8" font-size="16" font-weight="700" font-family="JetBrains Mono, monospace" id="lbl-vt-val">220.0 V</text>
+                                <text x="104" y="84" fill="#ef4444" font-size="14" font-weight="700">+</text>
+                                <text x="104" y="206" fill="#38bdf8" font-size="16" font-weight="700">−</text>
+
+                                <!-- GRUP SHUNT (PARALEL) -->
+                                <g id="svg-shunt-group">
+                                    <!-- Kabel Utama & Animasi Arus -->
+                                    <line x1="116" y1="100" x2="290" y2="100" stroke="#334155" stroke-width="4"/>
+                                    <line id="shunt-anim-il" x1="116" y1="100" x2="290" y2="100" stroke="#f59e0b" stroke-width="3" class="current-flow-fwd"/>
+                                    <line x1="290" y1="100" x2="520" y2="100" stroke="#334155" stroke-width="4"/>
+                                    <line id="shunt-anim-ia" x1="290" y1="100" x2="520" y2="100" stroke="#38bdf8" stroke-width="3" class="current-flow-fwd"/>
+                                    <line x1="116" y1="180" x2="520" y2="180" stroke="#334155" stroke-width="4"/>
+                                    <line id="shunt-anim-il-bot" x1="520" y1="180" x2="116" y2="180" stroke="#f59e0b" stroke-width="3" class="current-flow-fwd"/>
+
+                                    <!-- Cabang Medan Shunt -->
+                                    <line x1="290" y1="100" x2="290" y2="122" stroke="#10b981" stroke-width="3"/>
+                                    <rect x="262" y="122" width="56" height="36" rx="6" fill="#064e3b" stroke="#10b981" stroke-width="2"/>
+                                    <text x="290" y="144" text-anchor="middle" fill="#a7f3d0" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace">Rsh</text>
+                                    <line x1="290" y1="158" x2="290" y2="180" stroke="#10b981" stroke-width="3"/>
+                                    <circle cx="290" cy="100" r="4" fill="#10b981"/>
+                                    <circle cx="290" cy="180" r="4" fill="#10b981"/>
+
+                                    <!-- Resistor Jangkar Ra -->
+                                    <rect x="372" y="84" width="68" height="32" rx="6" fill="#4c0519" stroke="#f43f5e" stroke-width="2"/>
+                                    <text x="406" y="104" text-anchor="middle" fill="#fecdd3" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace">Ra</text>
+
+                                    <!-- Jangkar / Rotor -->
+                                    <line x1="520" y1="100" x2="520" y2="180" stroke="#334155" stroke-width="3"/>
+                                    <g id="rotor-icon-shunt" class="rotor-spin">
+                                        <circle cx="520" cy="140" r="34" fill="#0f172a" stroke="#38bdf8" stroke-width="3"/>
+                                        <line x1="520" y1="108" x2="520" y2="120" stroke="#38bdf8" stroke-width="2"/>
+                                        <line x1="520" y1="160" x2="520" y2="172" stroke="#38bdf8" stroke-width="2"/>
+                                        <line x1="488" y1="140" x2="500" y2="140" stroke="#38bdf8" stroke-width="2"/>
+                                        <line x1="540" y1="140" x2="552" y2="140" stroke="#38bdf8" stroke-width="2"/>
+                                    </g>
+                                    <text x="520" y="144" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" id="lbl-shunt-ea">Eb=208V</text>
+
+                                    <!-- Sikat Arang -->
+                                    <rect x="510" y="96" width="20" height="8" rx="2" fill="#a855f7"/>
+                                    <rect x="510" y="176" width="20" height="8" rx="2" fill="#a855f7"/>
+
+                                    <!-- Poros Output -->
+                                    <line x1="554" y1="140" x2="640" y2="140" stroke="#94a3b8" stroke-width="8" stroke-linecap="round"/>
+                                    <polygon points="640,132 658,140 640,148" fill="#f59e0b"/>
+
+                                    <!-- Callout Labels Shunt -->
+                                    <g class="callout-group callout-transition">
+                                        <text x="195" y="72" text-anchor="middle" fill="#94a3b8" font-size="10" id="lbl-shunt-il-title">Arus Sumber (IL)</text>
+                                        <text x="195" y="88" text-anchor="middle" fill="#fbbf24" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace" id="lbl-shunt-il">IL = 22.0 A</text>
+                                        <text x="290" y="206" text-anchor="middle" fill="#34d399" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" id="lbl-shunt-rsh">Rsh = 110 Ω</text>
+                                        <text x="290" y="222" text-anchor="middle" fill="#6ee7b7" font-size="10" font-family="JetBrains Mono, monospace" id="lbl-shunt-ish">Ish = 2.00 A</text>
+                                        <text x="290" y="238" text-anchor="middle" fill="#fb7185" font-size="10" font-family="JetBrains Mono, monospace" id="lbl-shunt-pcuf">Pcu,sh = 440 W</text>
+                                        <text x="406" y="54" text-anchor="middle" fill="#fda4af" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" id="lbl-shunt-ra">Ra = 0.5 Ω</text>
+                                        <text x="406" y="70" text-anchor="middle" fill="#fb7185" font-size="10" font-family="JetBrains Mono, monospace" id="lbl-shunt-pcua">Pcu,a = 200 W</text>
+                                        <text x="342" y="88" text-anchor="middle" fill="#38bdf8" font-size="10" font-family="JetBrains Mono, monospace" id="lbl-shunt-ia-top">Ia = 20.00 A</text>
+                                        <text x="520" y="42" text-anchor="middle" fill="#94a3b8" font-size="10" id="lbl-shunt-ea-title">GGL Lawan (Back EMF)</text>
+                                        <text x="520" y="58" text-anchor="middle" fill="#38bdf8" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace" id="lbl-shunt-ea-val">Eb = 208.0 V</text>
+                                        <text x="520" y="74" text-anchor="middle" fill="#c084fc" font-size="10" font-family="JetBrains Mono, monospace" id="lbl-shunt-vs">Vsikat = 2.0 V</text>
+                                        <text x="520" y="206" text-anchor="middle" fill="#7dd3fc" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" id="lbl-shunt-ia-val">Ia = 20.00 A</text>
+                                        <text x="665" y="128" fill="#fbbf24" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" id="lbl-shunt-shaft-t">Tsh = 23.3 N·m</text>
+                                        <text x="665" y="156" fill="#818cf8" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" id="lbl-shunt-shaft-n">n = 1500 RPM</text>
+                                    </g>
+                                </g>
+
+                                <!-- GRUP SERI -->
+                                <g id="svg-series-group" class="hidden">
+                                    <line x1="116" y1="100" x2="520" y2="100" stroke="#334155" stroke-width="4"/>
+                                    <line id="series-anim-loop" x1="116" y1="100" x2="520" y2="100" stroke="#c084fc" stroke-width="3" class="current-flow-fwd"/>
+                                    <line x1="116" y1="180" x2="520" y2="180" stroke="#334155" stroke-width="4"/>
+                                    <line id="series-anim-bot" x1="520" y1="180" x2="116" y2="180" stroke="#c084fc" stroke-width="3" class="current-flow-fwd"/>
+
+                                    <!-- Resistor Medan Seri Rs -->
+                                    <rect x="235" y="84" width="68" height="32" rx="6" fill="#3b0764" stroke="#a855f7" stroke-width="2"/>
+                                    <text x="269" y="104" text-anchor="middle" fill="#e9d5ff" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace">Rs</text>
+
+                                    <!-- Resistor Jangkar Ra -->
+                                    <rect x="372" y="84" width="68" height="32" rx="6" fill="#4c0519" stroke="#f43f5e" stroke-width="2"/>
+                                    <text x="406" y="104" text-anchor="middle" fill="#fecdd3" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace">Ra</text>
+
+                                    <!-- Jangkar / Rotor -->
+                                    <line x1="520" y1="100" x2="520" y2="180" stroke="#334155" stroke-width="3"/>
+                                    <g id="rotor-icon-series" class="rotor-spin">
+                                        <circle cx="520" cy="140" r="34" fill="#0f172a" stroke="#a855f7" stroke-width="3"/>
+                                        <line x1="520" y1="108" x2="520" y2="120" stroke="#a855f7" stroke-width="2"/>
+                                        <line x1="520" y1="160" x2="520" y2="172" stroke="#a855f7" stroke-width="2"/>
+                                        <line x1="488" y1="140" x2="500" y2="140" stroke="#a855f7" stroke-width="2"/>
+                                        <line x1="540" y1="140" x2="552" y2="140" stroke="#a855f7" stroke-width="2"/>
+                                    </g>
+                                    <text x="520" y="144" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" id="lbl-series-ea">Eb=198V</text>
+
+                                    <!-- Sikat Arang -->
+                                    <rect x="510" y="96" width="20" height="8" rx="2" fill="#a855f7"/>
+                                    <rect x="510" y="176" width="20" height="8" rx="2" fill="#a855f7"/>
+
+                                    <!-- Poros Output -->
+                                    <line x1="554" y1="140" x2="640" y2="140" stroke="#94a3b8" stroke-width="8" stroke-linecap="round"/>
+                                    <polygon points="640,132 658,140 640,148" fill="#f59e0b"/>
+
+                                    <!-- Callout Labels Seri -->
+                                    <g class="callout-group callout-transition">
+                                        <text x="175" y="88" text-anchor="middle" fill="#fbbf24" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" id="lbl-series-il">22.0 A</text>
+                                        <text x="269" y="54" text-anchor="middle" fill="#d8b4fe" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" id="lbl-series-rs">Rs = 0.4 Ω</text>
+                                        <text x="269" y="70" text-anchor="middle" fill="#fb7185" font-size="10" font-family="JetBrains Mono, monospace" id="lbl-series-pcuf">Pcu,s = 194 W</text>
+                                        <text x="269" y="138" text-anchor="middle" fill="#c084fc" font-size="10" font-family="JetBrains Mono, monospace" id="lbl-series-is">Is = Ia = 22.0 A</text>
+                                        <text x="406" y="54" text-anchor="middle" fill="#fda4af" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" id="lbl-series-ra">Ra = 0.5 Ω</text>
+                                        <text x="406" y="70" text-anchor="middle" fill="#fb7185" font-size="10" font-family="JetBrains Mono, monospace" id="lbl-series-pcua">Pcu,a = 242 W</text>
+                                        <text x="520" y="42" text-anchor="middle" fill="#94a3b8" font-size="10" id="lbl-series-ea-title">GGL Lawan (Back EMF)</text>
+                                        <text x="520" y="58" text-anchor="middle" fill="#c084fc" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace" id="lbl-series-ea-val">Eb = 198.2 V</text>
+                                        <text x="520" y="74" text-anchor="middle" fill="#c084fc" font-size="10" font-family="JetBrains Mono, monospace" id="lbl-series-vs">Vsikat = 2.0 V</text>
+                                        <text x="520" y="206" text-anchor="middle" fill="#d8b4fe" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" id="lbl-series-ia-val">Ia = IL = Is = 22.0 A</text>
+                                        <text x="665" y="128" fill="#fbbf24" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" id="lbl-series-shaft-t">Tsh = 25.8 N·m</text>
+                                        <text x="665" y="156" fill="#818cf8" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" id="lbl-series-shaft-n">n = 1500 RPM</text>
+                                    </g>
+                                </g>
+                            </svg>
+                        </div>
+
+                        <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-slate-400">
+                            <span id="svg-footer-n">Kecepatan (n): 1500 RPM</span>
+                            <span id="svg-footer-omega">Kecepatan Sudut (ω): 157.08 rad/s</span>
+                            <span id="svg-footer-tsh">Torsi Poros (Tsh): 23.30 N·m</span>
+                        </div>
+                    </div>
+
+                    <!-- Penampang Fisik Mesin DC SVG -->
+                    <div class="scada-card rounded-2xl p-5">
+                        <div class="flex items-center justify-between mb-3">
+                            <h2 class="text-sm sm:text-base font-bold text-white">Peta Letak Besaran Fisik (Potongan Penampang)</h2>
+                            <span class="text-[11px] font-mono text-slate-400">Stator • Rotor • Komutator • Sikat • Poros</span>
+                        </div>
+                        <div class="w-full bg-slate-950/90 rounded-xl border border-slate-800 p-2 overflow-hidden">
+                            <svg viewBox="0 0 760 220" class="w-full h-auto" xmlns="http://www.w3.org/2000/svg">
+                                <!-- Rumah Stator -->
+                                <circle cx="380" cy="110" r="92" fill="#0f172a" stroke="#475569" stroke-width="6"/>
+                                <!-- Kutub Utara (N) & Selatan (S) -->
+                                <path d="M 294 68 A 92 92 0 0 0 294 152 L 326 140 A 58 58 0 0 1 326 80 Z" fill="#1e3a8a" stroke="#3b82f6" stroke-width="2"/>
+                                <text x="310" y="115" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="800">N</text>
+                                <path d="M 466 68 A 92 92 0 0 1 466 152 L 434 140 A 58 58 0 0 0 434 80 Z" fill="#7f1d1d" stroke="#ef4444" stroke-width="2"/>
+                                <text x="450" y="115" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="800">S</text>
+
+                                <!-- Garis Fluks Magnet Φ -->
+                                <line x1="330" y1="90" x2="430" y2="90" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.7"/>
+                                <line x1="330" y1="110" x2="430" y2="110" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.7"/>
+                                <line x1="330" y1="130" x2="430" y2="130" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.7"/>
+
+                                <!-- Rotor Berputar -->
+                                <g id="phys-rotor" class="rotor-spin">
+                                    <circle cx="380" cy="110" r="42" fill="#1e293b" stroke="#f59e0b" stroke-width="3"/>
+                                    <circle cx="380" cy="76" r="4" fill="#fbbf24"/>
+                                    <circle cx="380" cy="144" r="4" fill="#fbbf24"/>
+                                    <circle cx="346" cy="110" r="4" fill="#fbbf24"/>
+                                    <circle cx="414" cy="110" r="4" fill="#fbbf24"/>
+                                </g>
+                                <!-- Komutator & Poros -->
+                                <circle cx="380" cy="110" r="16" fill="#0f172a" stroke="#10b981" stroke-width="3"/>
+                                <circle cx="380" cy="110" r="6" fill="#94a3b8"/>
+                                <!-- Sikat Arang -->
+                                <rect x="357" y="102" width="7" height="16" rx="2" fill="#a855f7"/>
+                                <rect x="396" y="102" width="7" height="16" rx="2" fill="#a855f7"/>
+
+                                <!-- Callout Pointer Fisik -->
+                                <g class="callout-group callout-transition font-mono text-[11px]">
+                                    <!-- Kiri Atas: Stator / Fluks -->
+                                    <line x1="298" y1="74" x2="210" y2="42" stroke="#38bdf8" stroke-width="1.5"/>
+                                    <text x="202" y="38" text-anchor="end" fill="#38bdf8" font-weight="700">Stator &amp; Fluks Magnet (Φ [Wb])</text>
+                                    <text x="202" y="52" text-anchor="end" fill="#94a3b8" font-size="10">Medan magnet tetap N ➔ S</text>
+
+                                    <!-- Kiri Bawah: Sikat Arang -->
+                                    <line x1="360" y1="118" x2="210" y2="176" stroke="#c084fc" stroke-width="1.5"/>
+                                    <text x="202" y="174" text-anchor="end" fill="#c084fc" font-weight="700">Sikat Arang &amp; Komutator</text>
+                                    <text x="202" y="188" text-anchor="end" fill="#e9d5ff" font-size="10" id="phys-vs-txt">Jatuh Tegangan: Vsikat = 2.0 V</text>
+
+                                    <!-- Kanan Atas: Rotor / Jangkar -->
+                                    <line x1="408" y1="84" x2="540" y2="42" stroke="#fbbf24" stroke-width="1.5"/>
+                                    <text x="548" y="38" fill="#fbbf24" font-weight="700" id="phys-ea-txt">Eb = 208.0 V</text>
+                                    <text x="548" y="52" fill="#fde68a" font-size="10" id="phys-ia-txt">Arus Jangkar: Ia = 20.0 A</text>
+
+                                    <!-- Kanan Bawah: Poros Output -->
+                                    <line x1="386" y1="114" x2="540" y2="176" stroke="#10b981" stroke-width="1.5"/>
+                                    <text x="548" y="174" fill="#34d399" font-weight="700" id="phys-t-txt">Tsh = 23.30 N·m</text>
+                                    <text x="548" y="188" fill="#818cf8" font-size="10" id="phys-w-txt">ω = 157.08 rad/s (1500 RPM)</text>
+                                </g>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 7 KPI Cards -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+                <div class="scada-card rounded-xl p-3.5">
+                    <div class="text-[10px] font-mono uppercase text-slate-400">Daya Input (P<sub>in</sub>)</div>
+                    <div id="kpi-pin" class="text-base sm:text-lg font-mono font-bold text-white mt-1">4,840 W</div>
+                </div>
+                <div class="scada-card rounded-xl p-3.5">
+                    <div class="text-[10px] font-mono uppercase text-slate-400">Daya Dalam (P<sub>d</sub>)</div>
+                    <div id="kpi-pd" class="text-base sm:text-lg font-mono font-bold text-sky-400 mt-1">4,160 W</div>
+                </div>
+                <div class="scada-card rounded-xl p-3.5">
+                    <div class="text-[10px] font-mono uppercase text-slate-400">Daya Output (P<sub>out</sub>)</div>
+                    <div id="kpi-pout" class="text-base sm:text-lg font-mono font-bold text-emerald-400 mt-1">3,860 W</div>
+                </div>
+                <div class="scada-card rounded-xl p-3.5">
+                    <div class="text-[10px] font-mono uppercase text-slate-400">Efisiensi (η)</div>
+                    <div id="kpi-eff" class="text-base sm:text-lg font-mono font-bold text-emerald-300 mt-1">79.8%</div>
+                </div>
+                <div class="scada-card rounded-xl p-3.5">
+                    <div class="text-[10px] font-mono uppercase text-slate-400">Torsi Jangkar (T<sub>a</sub>)</div>
+                    <div class="text-base sm:text-lg font-mono font-bold text-amber-400 mt-1"><span id="kpi-ta">26.48</span> <span class="text-[10px] font-normal text-slate-400">N·m</span></div>
+                </div>
+                <div class="scada-card rounded-xl p-3.5">
+                    <div id="kpi-tsh-label" class="text-[10px] font-mono uppercase text-slate-400">Torsi Poros (T<sub>sh</sub>)</div>
+                    <div class="text-base sm:text-lg font-mono font-bold text-amber-300 mt-1"><span id="kpi-tsh">24.57</span> <span class="text-[10px] font-normal text-slate-400">N·m</span></div>
+                </div>
+                <div class="scada-card rounded-xl p-3.5 col-span-2 sm:col-span-1">
+                    <div class="text-[10px] font-mono uppercase text-slate-400">Kecepatan Sudut (ω)</div>
+                    <div class="text-base sm:text-lg font-mono font-bold text-indigo-400 mt-1"><span id="kpi-omega">157.08</span> <span class="text-[10px] font-normal text-slate-400">rad/s</span></div>
+                </div>
+            </div>
+
+            <!-- Diagram Aliran Daya & Indikator Efisiensi Maksimum -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-8 scada-card rounded-2xl p-5 space-y-4">
+                    <div>
+                        <h3 class="text-sm sm:text-base font-bold text-white">Diagram Aliran Daya (Power Flow Chart)</h3>
+                        <p id="pf-subtitle" class="text-xs text-slate-400 mt-0.5">Alur konversi daya Motor DC: Listrik (Pᵢₙ) ➔ Rugi Tembaga &amp; Sikat ➔ Daya Dalam (P_d) ➔ Rugi Konstan ➔ Mekanik (Pₒᵤₜ)</p>
+                    </div>
+
+                    <div class="space-y-3 text-xs font-mono">
+                        <div>
+                            <div class="flex justify-between mb-1"><span id="lbl-pf-in" class="text-slate-300">1. Daya Input Listrik (P<sub>in</sub> = V<sub>t</sub> · I<sub>L</sub>)</span><span id="val-pf-in" class="text-white font-bold">4,840 W (100.0%)</span></div>
+                            <div class="w-full h-5 bg-slate-900 rounded-lg overflow-hidden border border-slate-800"><div class="h-full bg-gradient-to-r from-sky-600 to-sky-400 w-full flex items-center justify-end pr-2 text-[10px] text-slate-950 font-bold">100%</div></div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1"><span class="text-rose-300">2. Rugi Tembaga &amp; Sikat (P<sub>cu,total</sub>)</span><span id="val-pf-cu" class="text-rose-400 font-bold">-680 W (14.0%)</span></div>
+                            <div class="w-full h-4 bg-slate-900 rounded-lg overflow-hidden border border-slate-800"><div id="bar-pf-cu" class="h-full bg-rose-500 transition-all duration-300" style="width: 14%"></div></div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1"><span id="lbl-pf-d" class="text-sky-300">3. Daya Konversi / Dalam (P<sub>d</sub> = E<sub>b</sub> · I<sub>a</sub>)</span><span id="val-pf-d" class="text-sky-400 font-bold">4,160 W (86.0%)</span></div>
+                            <div class="w-full h-5 bg-slate-900 rounded-lg overflow-hidden border border-slate-800"><div id="bar-pf-d" class="h-full bg-indigo-500 transition-all duration-300 flex items-center justify-end pr-2 text-[10px] text-white font-bold" style="width: 86%">86.0%</div></div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1"><span class="text-orange-300">4. Rugi Konstan (Inti + Mekanik, P<sub>c</sub>)</span><span id="val-pf-c" class="text-orange-400 font-bold">-300 W (6.2%)</span></div>
+                            <div class="w-full h-4 bg-slate-900 rounded-lg overflow-hidden border border-slate-800"><div id="bar-pf-c" class="h-full bg-orange-500 transition-all duration-300" style="width: 6.2%"></div></div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1"><span id="lbl-pf-out" class="text-emerald-300">5. Daya Output Mekanik Poros (P<sub>out</sub>)</span><span id="val-pf-out" class="text-emerald-400 font-bold">3,860 W (79.8%)</span></div>
+                            <div class="w-full h-5 bg-slate-900 rounded-lg overflow-hidden border border-slate-800"><div id="bar-pf-out" class="h-full bg-gradient-to-r from-emerald-600 to-emerald-400 transition-all duration-300 flex items-center justify-end pr-2 text-[10px] text-slate-950 font-bold" style="width: 79.8%">79.8%</div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Indikator Efisiensi Maksimum -->
+                <div class="lg:col-span-4 scada-card rounded-2xl p-5 flex flex-col justify-between">
+                    <div class="space-y-3">
+                        <h3 class="text-sm sm:text-base font-bold text-white">Indikator Efisiensi Maksimum</h3>
+                        <p class="text-xs text-slate-400">Syarat tercapai saat <span class="font-mono text-emerald-400">I<sub>a</sub>²·R<sub>a</sub> = P<sub>c</sub></span></p>
+                        <div class="grid grid-cols-2 gap-2.5 text-xs font-mono pt-1">
+                            <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                                <div class="text-[10px] text-slate-400">I<sub>a</sub>²·R<sub>a</sub> (Variabel)</div>
+                                <div id="maxeff-var" class="text-sm font-bold text-rose-400 mt-0.5">200.0 W</div>
+                            </div>
+                            <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                                <div class="text-[10px] text-slate-400">P<sub>c</sub> (Konstan)</div>
+                                <div id="maxeff-const" class="text-sm font-bold text-orange-400 mt-0.5">300.0 W</div>
+                            </div>
+                            <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                                <div class="text-[10px] text-slate-400">Rugi Sikat</div>
+                                <div id="maxeff-brush" class="text-sm font-bold text-purple-400 mt-0.5">40.0 W</div>
+                            </div>
+                            <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                                <div id="maxeff-field-lbl" class="text-[10px] text-slate-400">V<sub>t</sub>·I<sub>sh</sub></div>
+                                <div id="maxeff-field" class="text-sm font-bold text-emerald-400 mt-0.5">440.0 W</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="maxeff-status" class="mt-4 p-3 rounded-xl border text-xs font-medium bg-amber-500/10 border-amber-500/30 text-amber-300">
+                        Status: Belum Maksimum (Iₐ²Rₐ &lt; P꜀). Naikkan Arus (Iₗ) untuk mendekati efisiensi maksimum.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 2: RANGKUMAN RUMUS & KONSEP LENGKAP                   -->
+        <!-- ========================================================= -->
+        <section id="tab-sum" class="hidden space-y-6">
+
+            <!-- Toolbar Pencarian & Filter Cepat Tab 2 -->
+            <div class="scada-card rounded-2xl p-4 sm:p-5 space-y-4">
+                <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                    <div>
+                        <h2 class="text-lg sm:text-xl font-extrabold text-white tracking-tight">Rangkuman Rumus &amp; Konsep Lengkap Mesin DC</h2>
+                        <p class="text-xs text-slate-400 mt-0.5">Panduan belajar komprehensif Mesin Listrik 1 dengan kode warna: <span class="text-sky-400 font-semibold">Biru (Tegangan/Arus)</span>, <span class="text-emerald-400 font-semibold">Hijau (Daya/Efisiensi)</span>, <span class="text-amber-400 font-semibold">Oranye (Torsi/Kecepatan)</span>, <span class="text-rose-400 font-semibold">Merah (Rugi-Rugi)</span>.</p>
+                    </div>
+                    <div class="relative w-full lg:w-72">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+                        </svg>
+                        <input id="sum-search" type="text" oninput="filterSummary()" placeholder="Cari rumus, simbol, atau konsep..." class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-500 transition">
+                    </div>
+                </div>
+
+                <!-- Tombol Filter Kategori -->
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="setSumFilter('all', this)" class="sum-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-sky-400 bg-sky-600 text-white cursor-pointer transition">Semua (7)</button>
+                    <button onclick="setSumFilter('dasar', this)" class="sum-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300 hover:text-white cursor-pointer transition">1. Konsep Dasar</button>
+                    <button onclick="setSumFilter('emas', this)" class="sum-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300 hover:text-white cursor-pointer transition">2. Persamaan Emas</button>
+                    <button onclick="setSumFilter('ekivalen', this)" class="sum-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300 hover:text-white cursor-pointer transition">3. Rangkaian Ekivalen</button>
+                    <button onclick="setSumFilter('daya', this)" class="sum-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300 hover:text-white cursor-pointer transition">4. Daya &amp; Rugi-Rugi</button>
+                    <button onclick="setSumFilter('eff', this)" class="sum-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300 hover:text-white cursor-pointer transition">5. Efisiensi Maks</button>
+                    <button onclick="setSumFilter('torsi', this)" class="sum-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300 hover:text-white cursor-pointer transition">6. Torsi &amp; Kecepatan</button>
+                    <button onclick="setSumFilter('ujian', this)" class="sum-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300 hover:text-white cursor-pointer transition">7. Panduan Soal Ujian</button>
+                </div>
+            </div>
+
+            <!-- 1. KONSEP DASAR & ARAH KONVERSI ENERGI -->
+            <div class="sum-section scada-card rounded-2xl p-6 space-y-5" data-cat="dasar">
+                <div class="flex items-center gap-3 border-b border-slate-800 pb-3">
+                    <span class="w-8 h-8 rounded-lg bg-sky-500/20 text-sky-400 border border-sky-500/30 flex items-center justify-center font-mono font-bold text-sm">1</span>
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold text-white">Konsep Dasar &amp; Arah Konversi Energi</h3>
+                        <p class="text-xs text-slate-400">Generator DC vs Motor DC, hukum fisika dasar, dan 4 komponen fisik utama mesin DC</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="p-4 rounded-xl bg-slate-950/80 border-l-4 border-l-sky-500 border border-slate-800">
+                        <div class="text-xs font-mono uppercase text-sky-400 font-bold mb-1">Generator DC (Hukum Faraday)</div>
+                        <div class="text-sm font-bold text-white mb-2">Energi Mekanik (Putaran) ➔ Energi Listrik DC</div>
+                        <p class="text-xs text-slate-400 leading-relaxed">Penghantar (kumparan jangkar) diputar memotong garis gaya fluks magnet (<span class="font-mono text-white">Φ</span>) sehingga timbul Gaya Gerak Listrik (GGL) induksi (<span class="font-mono text-sky-300">E<sub>a</sub></span>). Jangkar bertindak sebagai <strong>sumber tegangan</strong> (<span class="font-mono text-white">E<sub>a</sub> &gt; V<sub>t</sub></span>).</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-slate-950/80 border-l-4 border-l-emerald-500 border border-slate-800">
+                        <div class="text-xs font-mono uppercase text-emerald-400 font-bold mb-1">Motor DC (Gaya Lorentz)</div>
+                        <div class="text-sm font-bold text-white mb-2">Energi Listrik DC ➔ Energi Mekanik (Putaran)</div>
+                        <p class="text-xs text-slate-400 leading-relaxed">Penghantar berarus (<span class="font-mono text-white">I<sub>a</sub></span>) yang berada di dalam medan magnet (<span class="font-mono text-white">Φ</span>) mengalami gaya Lorentz sehingga timbul torsi putar. Jangkar bertindak sebagai <strong>beban listrik</strong> (<span class="font-mono text-white">V<sub>t</sub> &gt; E<sub>b</sub></span>).</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div class="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800">
+                        <div class="font-bold text-sky-300 text-sm mb-1">Stator (Kumparan Medan)</div>
+                        <p class="text-xs text-slate-400 leading-relaxed">Bagian diam yang menghasilkan fluks magnet (<span class="font-mono text-white">Φ [Wb]</span>) melalui kutub magnet Utara (N) dan Selatan (S).</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800">
+                        <div class="font-bold text-amber-300 text-sm mb-1">Rotor / Jangkar (Armature)</div>
+                        <p class="text-xs text-slate-400 leading-relaxed">Bagian berputar berisi lilitan kawat tembaga dengan hambatan dalam (<span class="font-mono text-white">R<sub>a</sub> [Ω]</span>), tempat arus <span class="font-mono text-white">I<sub>a</sub></span> mengalir.</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800">
+                        <div class="font-bold text-emerald-300 text-sm mb-1">Komutator</div>
+                        <p class="text-xs text-slate-400 leading-relaxed">Cincin belah (<em>split ring</em>) yang berfungsi menyearahkan arus bolak-balik (AC) di dalam lilitan rotor menjadi DC di terminal luar.</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800">
+                        <div class="font-bold text-purple-300 text-sm mb-1">Sikat Arang (Brush)</div>
+                        <p class="text-xs text-slate-400 leading-relaxed">Kontak karbon diam yang menempel pada komutator untuk menyalurkan arus keluar/masuk. Menimbulkan rugi tegangan (<span class="font-mono text-white">V<sub>sikat</sub></span>).</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. DUA PERSAMAAN EMAS MESIN DC -->
+            <div class="sum-section scada-card rounded-2xl p-6 space-y-5" data-cat="emas">
+                <div class="flex items-center gap-3 border-b border-slate-800 pb-3">
+                    <span class="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center font-mono font-bold text-sm">2</span>
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold text-white">Dua Persamaan Emas Mesin DC</h3>
+                        <p class="text-xs text-slate-400">Berlaku universal untuk Motor DC maupun Generator DC</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    <!-- GGL Induksi -->
+                    <div class="p-5 rounded-xl bg-slate-950/90 border border-sky-500/40 space-y-3">
+                        <div class="text-xs font-mono uppercase text-sky-400 font-bold">Persamaan 1: GGL Induksi Jangkar / Back EMF</div>
+                        <div class="p-3 rounded-lg bg-slate-900 border border-slate-800 text-center font-mono text-lg sm:text-2xl font-bold text-white">
+                            E<sub>a</sub> = <span class="inline-flex flex-col items-center align-middle mx-1 text-base sm:text-lg"><span class="border-b border-slate-400 px-1">Z · P · Φ · n</span><span class="px-1">60 · A</span></span> = K · Φ · n
+                        </div>
+                        <ul class="text-xs text-slate-300 space-y-1.5 font-mono">
+                            <li><span class="text-sky-400 font-bold">E<sub>a</sub> / E<sub>b</sub></span> = GGL induksi jangkar / Back EMF <span class="text-slate-500">[Volt]</span></li>
+                            <li><span class="text-sky-400 font-bold">Z</span> = Jumlah total konduktor jangkar <span class="text-slate-500">[kawat]</span></li>
+                            <li><span class="text-sky-400 font-bold">P</span> = Jumlah kutub magnet stator <span class="text-slate-500">[kutub]</span></li>
+                            <li><span class="text-sky-400 font-bold">Φ</span> = Fluks magnet per kutub <span class="text-slate-500">[Weber / Wb]</span></li>
+                            <li><span class="text-sky-400 font-bold">n</span> = Kecepatan putar rotor <span class="text-slate-500">[RPM]</span></li>
+                            <li><span class="text-sky-400 font-bold">A</span> = Cabang paralel belitan (<span class="text-slate-400">Lap: A = P</span>, <span class="text-slate-400">Wave: A = 2</span>)</li>
+                        </ul>
+                        <p class="text-[11px] text-slate-400 pt-1 border-t border-slate-800"><strong>Makna Fisik:</strong> Semakin cepat rotor berputar atau semakin kuat medan magnetnya, semakin besar tegangan yang dibangkitkan.</p>
+                    </div>
+
+                    <!-- Torsi Elektromagnetik -->
+                    <div class="p-5 rounded-xl bg-slate-950/90 border border-amber-500/40 space-y-3">
+                        <div class="text-xs font-mono uppercase text-amber-400 font-bold">Persamaan 2: Torsi Elektromagnetik Jangkar</div>
+                        <div class="p-3 rounded-lg bg-slate-900 border border-slate-800 text-center font-mono text-lg sm:text-2xl font-bold text-white">
+                            T<sub>a</sub> = K<sub>t</sub> · Φ · I<sub>a</sub> = <span class="inline-flex flex-col items-center align-middle mx-1 text-base sm:text-lg"><span class="border-b border-slate-400 px-1">Z · P</span><span class="px-1">2π · A</span></span> · Φ · I<sub>a</sub>
+                        </div>
+                        <ul class="text-xs text-slate-300 space-y-1.5 font-mono">
+                            <li><span class="text-amber-400 font-bold">T<sub>a</sub></span> = Torsi elektromagnetik jangkar <span class="text-slate-500">[N·m]</span></li>
+                            <li><span class="text-amber-400 font-bold">K<sub>t</sub></span> = Konstanta torsi konstruksi mesin <span class="text-slate-500">[N·m / (Wb·A)]</span></li>
+                            <li><span class="text-amber-400 font-bold">Φ</span> = Fluks magnet per kutub <span class="text-slate-500">[Weber / Wb]</span></li>
+                            <li><span class="text-amber-400 font-bold">I<sub>a</sub></span> = Arus listrik yang mengalir di jangkar <span class="text-slate-500">[Ampere / A]</span></li>
+                        </ul>
+                        <p class="text-[11px] text-slate-400 pt-1 border-t border-slate-800"><strong>Makna Fisik:</strong> Torsi (gaya putar) hanya muncul jika ada medan magnet (Φ) sekaligus arus jangkar (I<sub>a</sub>). Ini adalah aplikasi langsung Gaya Lorentz.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. RANGKUMAN RUMUS RANGKAIAN EKIVALEN LENGKAP -->
+            <div class="sum-section scada-card rounded-2xl p-6 space-y-5" data-cat="ekivalen">
+                <div class="flex items-center gap-3 border-b border-slate-800 pb-3">
+                    <span class="w-8 h-8 rounded-lg bg-sky-500/20 text-sky-400 border border-sky-500/30 flex items-center justify-center font-mono font-bold text-sm">3</span>
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold text-white">Rangkuman Rumus Rangkaian Ekivalen Lengkap (KCL &amp; KVL)</h3>
+                        <p class="text-xs text-slate-400">Persamaan Arus (KCL) &amp; Tegangan (KVL) untuk Penguatan Terpisah, Seri, Shunt, dan Kompon</p>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-700 text-slate-200 font-mono uppercase bg-slate-950/90">
+                                <th class="py-3 px-4">Tipe Penguatan</th>
+                                <th class="py-3 px-4 text-sky-400">Generator DC (E<sub>a</sub> &gt; V<sub>t</sub>)</th>
+                                <th class="py-3 px-4 text-emerald-400">Motor DC (V<sub>t</sub> &gt; E<sub>b</sub>)</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-800/80 text-slate-300 font-mono">
+                            <tr class="hover:bg-slate-800/30">
+                                <td class="py-3 px-4 font-sans font-bold text-white">Penguatan Terpisah<br><span class="text-[10px] font-normal text-slate-400">(Separately Excited)</span></td>
+                                <td class="py-3 px-4">Arus: I<sub>a</sub> = I<sub>L</sub><br>Teg: E<sub>a</sub> = V<sub>t</sub> + I<sub>a</sub>R<sub>a</sub> + V<sub>sikat</sub></td>
+                                <td class="py-3 px-4">Arus: I<sub>a</sub> = I<sub>L</sub><br>Teg: V<sub>t</sub> = E<sub>b</sub> + I<sub>a</sub>R<sub>a</sub> + V<sub>sikat</sub></td>
+                            </tr>
+                            <tr class="hover:bg-slate-800/30">
+                                <td class="py-3 px-4 font-sans font-bold text-purple-300">Seri<br><span class="text-[10px] font-normal text-slate-400">(Series Wound)</span></td>
+                                <td class="py-3 px-4">Arus: I<sub>a</sub> = I<sub>s</sub> = I<sub>L</sub><br>Teg: E<sub>a</sub> = V<sub>t</sub> + I<sub>a</sub>(R<sub>a</sub> + R<sub>s</sub>) + V<sub>sikat</sub></td>
+                                <td class="py-3 px-4">Arus: I<sub>L</sub> = I<sub>s</sub> = I<sub>a</sub><br>Teg: V<sub>t</sub> = E<sub>b</sub> + I<sub>a</sub>(R<sub>a</sub> + R<sub>s</sub>) + V<sub>sikat</sub></td>
+                            </tr>
+                            <tr class="hover:bg-slate-800/30">
+                                <td class="py-3 px-4 font-sans font-bold text-emerald-300">Shunt (Paralel)<br><span class="text-[10px] font-normal text-slate-400">(Shunt Wound)</span></td>
+                                <td class="py-3 px-4">Arus: I<sub>a</sub> = I<sub>L</sub> + I<sub>sh</sub>, &nbsp; I<sub>sh</sub> = V<sub>t</sub>/R<sub>sh</sub><br>Teg: E<sub>a</sub> = V<sub>t</sub> + I<sub>a</sub>R<sub>a</sub> + V<sub>sikat</sub></td>
+                                <td class="py-3 px-4">Arus: I<sub>L</sub> = I<sub>a</sub> + I<sub>sh</sub>, &nbsp; I<sub>sh</sub> = V<sub>t</sub>/R<sub>sh</sub><br>Teg: V<sub>t</sub> = E<sub>b</sub> + I<sub>a</sub>R<sub>a</sub> + V<sub>sikat</sub></td>
+                            </tr>
+                            <tr class="hover:bg-slate-800/30">
+                                <td class="py-3 px-4 font-sans font-bold text-amber-300">Kompon Pendek<br><span class="text-[10px] font-normal text-slate-400">(Short Shunt Compound)</span></td>
+                                <td class="py-3 px-4">I<sub>a</sub> = I<sub>L</sub> + I<sub>sh</sub>, &nbsp; I<sub>sh</sub> = (V<sub>t</sub> + I<sub>L</sub>R<sub>s</sub>)/R<sub>sh</sub><br>E<sub>a</sub> = V<sub>t</sub> + I<sub>L</sub>R<sub>s</sub> + I<sub>a</sub>R<sub>a</sub> + V<sub>sikat</sub></td>
+                                <td class="py-3 px-4">I<sub>L</sub> = I<sub>a</sub> + I<sub>sh</sub>, &nbsp; I<sub>sh</sub> = (V<sub>t</sub> - I<sub>L</sub>R<sub>s</sub>)/R<sub>sh</sub><br>V<sub>t</sub> = E<sub>b</sub> + I<sub>a</sub>R<sub>a</sub> + I<sub>L</sub>R<sub>s</sub> + V<sub>sikat</sub></td>
+                            </tr>
+                            <tr class="hover:bg-slate-800/30">
+                                <td class="py-3 px-4 font-sans font-bold text-cyan-300">Kompon Panjang<br><span class="text-[10px] font-normal text-slate-400">(Long Shunt Compound)</span></td>
+                                <td class="py-3 px-4">I<sub>a</sub> = I<sub>L</sub> + I<sub>sh</sub>, &nbsp; I<sub>sh</sub> = V<sub>t</sub>/R<sub>sh</sub><br>E<sub>a</sub> = V<sub>t</sub> + I<sub>a</sub>(R<sub>a</sub> + R<sub>s</sub>) + V<sub>sikat</sub></td>
+                                <td class="py-3 px-4">I<sub>L</sub> = I<sub>a</sub> + I<sub>sh</sub>, &nbsp; I<sub>sh</sub> = V<sub>t</sub>/R<sub>sh</sub><br>V<sub>t</sub> = E<sub>b</sub> + I<sub>a</sub>(R<sub>a</sub> + R<sub>s</sub>) + V<sub>sikat</sub></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 4. RANGKUMAN LENGKAP DAYA & RUGI-RUGI (LOSSES) -->
+            <div class="sum-section scada-card rounded-2xl p-6 space-y-5" data-cat="daya">
+                <div class="flex items-center gap-3 border-b border-slate-800 pb-3">
+                    <span class="w-8 h-8 rounded-lg bg-rose-500/20 text-rose-400 border border-rose-500/30 flex items-center justify-center font-mono font-bold text-sm">4</span>
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold text-white">Rangkuman Lengkap Daya &amp; Rugi-Rugi (Losses)</h3>
+                        <p class="text-xs text-slate-400">Klasifikasi rugi tembaga, inti besi, mekanik, serta diagram aliran daya Motor &amp; Generator</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="p-4 rounded-xl bg-slate-950/80 border-l-4 border-l-rose-500 border border-slate-800 space-y-2">
+                        <div class="text-xs font-mono uppercase text-rose-400 font-bold">1. Rugi Tembaga (P<sub>cu</sub>) [Watt]</div>
+                        <ul class="text-xs text-slate-300 font-mono space-y-1">
+                            <li>• Jangkar: <strong>I<sub>a</sub>² · R<sub>a</sub></strong> (Variabel)</li>
+                            <li>• Medan Seri: <strong>I<sub>s</sub>² · R<sub>s</sub></strong> (Variabel)</li>
+                            <li>• Medan Shunt: <strong>I<sub>sh</sub>² · R<sub>sh</sub> = V<sub>t</sub> · I<sub>sh</sub></strong></li>
+                            <li>• Kontak Sikat: <strong>V<sub>sikat</sub> · I<sub>a</sub></strong></li>
+                        </ul>
+                    </div>
+                    <div class="p-4 rounded-xl bg-slate-950/80 border-l-4 border-l-orange-500 border border-slate-800 space-y-2">
+                        <div class="text-xs font-mono uppercase text-orange-400 font-bold">2. Rugi Inti Besi (P<sub>core</sub>) [Watt]</div>
+                        <p class="text-xs text-slate-300 leading-relaxed">Terdiri dari rugi <strong>Hysteresis</strong> dan rugi <strong>Eddy Current</strong> akibat perubahan fluks magnet di dalam inti besi rotor. Relatif konstan pada kecepatan dan fluks tetap.</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-slate-950/80 border-l-4 border-l-amber-500 border border-slate-800 space-y-2">
+                        <div class="text-xs font-mono uppercase text-amber-400 font-bold">3. Rugi Mekanik (P<sub>mech</sub>) [Watt]</div>
+                        <p class="text-xs text-slate-300 leading-relaxed">Rugi gesekan (<em>friction</em>) pada <em>bearing</em> &amp; sikat arang, serta hambatan udara (<em>windage</em>).<br><strong class="text-amber-300">Rugi Konstan: P<sub>c</sub> = P<sub>core</sub> + P<sub>mech</sub></strong></p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div class="p-4 rounded-xl bg-slate-950/90 border border-emerald-500/30">
+                        <div class="text-xs font-mono uppercase text-emerald-400 font-bold mb-2">Aliran Daya Motor DC (Listrik ➔ Mekanik)</div>
+                        <div class="font-mono text-xs sm:text-sm text-white space-y-1.5">
+                            <div>P<sub>in</sub> = V<sub>t</sub> · I<sub>L</sub> &nbsp;<span class="text-slate-400">[W]</span></div>
+                            <div>P<sub>d</sub> = E<sub>b</sub> · I<sub>a</sub> = P<sub>in</sub> − P<sub>cu</sub> &nbsp;<span class="text-slate-400">[W] (Daya Konversi)</span></div>
+                            <div>P<sub>out</sub> = P<sub>d</sub> − P<sub>c</sub> &nbsp;<span class="text-slate-400">[W] (Daya Poros)</span></div>
+                        </div>
+                    </div>
+                    <div class="p-4 rounded-xl bg-slate-950/90 border border-sky-500/30">
+                        <div class="text-xs font-mono uppercase text-sky-400 font-bold mb-2">Aliran Daya Generator DC (Mekanik ➔ Listrik)</div>
+                        <div class="font-mono text-xs sm:text-sm text-white space-y-1.5">
+                            <div>P<sub>in</sub> = P<sub>d</sub> + P<sub>c</sub> &nbsp;<span class="text-slate-400">[W] (Input Penggerak Mula)</span></div>
+                            <div>P<sub>d</sub> = E<sub>a</sub> · I<sub>a</sub> = P<sub>in</sub> − P<sub>c</sub> &nbsp;<span class="text-slate-400">[W] (Daya Jangkar)</span></div>
+                            <div>P<sub>out</sub> = V<sub>t</sub> · I<sub>L</sub> = P<sub>d</sub> − P<sub>cu</sub> &nbsp;<span class="text-slate-400">[W] (Output Beban)</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5. EFISIENSI & SYARAT EFISIENSI MAKSIMUM -->
+            <div class="sum-section scada-card rounded-2xl p-6 space-y-4" data-cat="eff">
+                <div class="flex items-center gap-3 border-b border-slate-800 pb-3">
+                    <span class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center font-mono font-bold text-sm">5</span>
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold text-white">Rumus Efisiensi (η) &amp; Syarat Efisiensi Maksimum</h3>
+                        <p class="text-xs text-slate-400">Menentukan kondisi kerja paling hemat energi pada mesin DC</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="p-4 rounded-xl bg-slate-950/90 border border-emerald-500/30 space-y-2">
+                        <div class="text-xs font-mono uppercase text-emerald-400 font-bold">Efisiensi Mesin DC</div>
+                        <div class="font-mono text-lg sm:text-xl font-bold text-white">η = (P<sub>out</sub> / P<sub>in</sub>) × 100%</div>
+                        <div class="font-mono text-xs text-slate-400">atau: η = P<sub>out</sub> / (P<sub>out</sub> + P<sub>cu</sub> + P<sub>c</sub>) × 100%</div>
+                    </div>
+                    <div class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/40 space-y-2">
+                        <div class="text-xs font-mono uppercase text-emerald-300 font-bold">Syarat Efisiensi Maksimum</div>
+                        <div class="font-mono text-lg sm:text-xl font-bold text-white">I<sub>a</sub>² · R<sub>a</sub> = P<sub>c</sub></div>
+                        <div class="font-mono text-xs text-emerald-200">Arus jangkar saat η<sub>maks</sub>: &nbsp; <strong>I<sub>a</sub> = √(P<sub>c</sub> / R<sub>a</sub>)</strong> &nbsp;[A]</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 6. TORSI & KECEPATAN PUTAR -->
+            <div class="sum-section scada-card rounded-2xl p-6 space-y-5" data-cat="torsi">
+                <div class="flex items-center gap-3 border-b border-slate-800 pb-3">
+                    <span class="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center font-mono font-bold text-sm">6</span>
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold text-white">Rumus Torsi &amp; Kecepatan Putar</h3>
+                        <p class="text-xs text-slate-400">Hubungan daya mekanik, torsi jangkar, torsi poros, dan perbandingan Shunt vs Seri</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 font-mono text-xs">
+                    <div class="p-3.5 rounded-xl bg-slate-950/80 border border-amber-500/30">
+                        <div class="text-amber-400 font-bold mb-1">Daya &amp; Kecepatan Sudut</div>
+                        <div class="text-sm font-bold text-white">P = T · ω</div>
+                        <div class="text-slate-400 mt-1">ω = 2πn / 60 [rad/s]</div>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-slate-950/80 border border-sky-500/30">
+                        <div class="text-sky-400 font-bold mb-1">Torsi Jangkar (T<sub>a</sub>)</div>
+                        <div class="text-sm font-bold text-white">T<sub>a</sub> = 9,55 · (E<sub>b</sub> · I<sub>a</sub>) / n</div>
+                        <div class="text-slate-400 mt-1">Satuan: [N·m]</div>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-slate-950/80 border border-emerald-500/30">
+                        <div class="text-emerald-400 font-bold mb-1">Torsi Poros (T<sub>sh</sub>)</div>
+                        <div class="text-sm font-bold text-white">T<sub>sh</sub> = 9,55 · P<sub>out</sub> / n</div>
+                        <div class="text-slate-400 mt-1">Torsi rugi: T<sub>a</sub> − T<sub>sh</sub></div>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-slate-950/80 border border-indigo-500/30">
+                        <div class="text-indigo-400 font-bold mb-1">Rumus Kecepatan (n)</div>
+                        <div class="text-sm font-bold text-white">n ∝ (V<sub>t</sub> − I<sub>a</sub>·R<sub>a</sub>) / Φ</div>
+                        <div class="text-slate-400 mt-1">Satuan: [RPM]</div>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-700 text-slate-300 font-mono uppercase bg-slate-950/70">
+                                <th class="py-2.5 px-4">Tipe Motor DC</th>
+                                <th class="py-2.5 px-4">Karakteristik Torsi</th>
+                                <th class="py-2.5 px-4">Sifat Kecepatan &amp; Bahaya</th>
+                                <th class="py-2.5 px-4">Aplikasi Nyata</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-800/80 text-slate-300">
+                            <tr>
+                                <td class="py-3 px-4 font-bold text-emerald-400">Shunt (Paralel)</td>
+                                <td class="py-3 px-4 font-mono">T<sub>a</sub> ∝ I<sub>a</sub> (Linear, Φ konstan)</td>
+                                <td class="py-3 px-4">Kecepatan relatif stabil dari beban nol hingga penuh.</td>
+                                <td class="py-3 px-4">Mesin bubut, kipas, pompa, <em>conveyor</em>.</td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 px-4 font-bold text-purple-400">Seri</td>
+                                <td class="py-3 px-4 font-mono">T<sub>a</sub> ∝ I<sub>a</sub>² (Kuadratik, torsi start besar)</td>
+                                <td class="py-3 px-4 text-rose-300"><strong>Bahaya <em>Runaway</em>:</strong> Tidak boleh dijalankan tanpa beban (Φ → 0 maka n → ∞).</td>
+                                <td class="py-3 px-4">Derek, <em>crane</em>, lift, kereta listrik.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 7. PANDUAN CEPAT LANGKAH DEMI LANGKAH SOAL UJIAN -->
+            <div class="sum-section scada-card rounded-2xl p-6 space-y-4" data-cat="ujian">
+                <div class="flex items-center gap-3 border-b border-slate-800 pb-3">
+                    <span class="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 flex items-center justify-center font-mono font-bold text-sm">7</span>
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold text-white">Panduan Cepat: Langkah Demi Langkah Mengerjakan Soal Ujian</h3>
+                        <p class="text-xs text-slate-400">Alur sistematis agar tidak tertukar saat ujian Mesin Listrik 1</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                    <div class="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800">
+                        <div class="text-[10px] font-mono text-sky-400 font-bold uppercase mb-1">Langkah 1</div>
+                        <div class="font-bold text-white text-xs mb-1">Tulis Diketahui &amp; Tipe</div>
+                        <p class="text-[11px] text-slate-400">Pastikan apakah <strong>Motor/Generator</strong> dan <strong>Shunt/Seri/Kompon</strong>. Catat satuan SI (V, A, Ω, W, RPM).</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800">
+                        <div class="text-[10px] font-mono text-sky-400 font-bold uppercase mb-1">Langkah 2</div>
+                        <div class="font-bold text-white text-xs mb-1">Cari I<sub>sh</sub>, I<sub>L</sub>, dan I<sub>a</sub></div>
+                        <p class="text-[11px] text-slate-400">Gunakan KCL: Shunt <span class="font-mono text-white">I<sub>sh</sub> = V<sub>t</sub>/R<sub>sh</sub></span>. Seri <span class="font-mono text-white">I<sub>a</sub> = I<sub>s</sub> = I<sub>L</sub></span>.</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800">
+                        <div class="text-[10px] font-mono text-amber-400 font-bold uppercase mb-1">Langkah 3</div>
+                        <div class="font-bold text-white text-xs mb-1">Cari E<sub>a</sub> atau E<sub>b</sub></div>
+                        <p class="text-[11px] text-slate-400">Motor: <span class="font-mono text-white">E<sub>b</sub> = V<sub>t</sub> − I<sub>a</sub>R<sub>a</sub></span>.<br>Generator: <span class="font-mono text-white">E<sub>a</sub> = V<sub>t</sub> + I<sub>a</sub>R<sub>a</sub></span>.</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800">
+                        <div class="text-[10px] font-mono text-rose-400 font-bold uppercase mb-1">Langkah 4</div>
+                        <div class="font-bold text-white text-xs mb-1">Hitung Rugi &amp; Daya</div>
+                        <p class="text-[11px] text-slate-400">Hitung <span class="font-mono text-white">P<sub>cu</sub></span> dan <span class="font-mono text-white">P<sub>c</sub></span>, lalu tentukan <span class="font-mono text-white">P<sub>in</sub>, P<sub>d</sub>, P<sub>out</sub></span> sesuai arah aliran.</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800">
+                        <div class="text-[10px] font-mono text-emerald-400 font-bold uppercase mb-1">Langkah 5</div>
+                        <div class="font-bold text-white text-xs mb-1">Efisiensi &amp; Torsi</div>
+                        <p class="text-[11px] text-slate-400">Hitung <span class="font-mono text-white">η = P<sub>out</sub>/P<sub>in</sub> × 100%</span> dan torsi <span class="font-mono text-white">T = 9,55 · P / n</span>.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- SCRIPT LOGIKA SIMULASI -->
+    <script>
+        let state = {
+            mode: 'motor',   // 'motor' | 'generator'
+            type: 'shunt',   // 'shunt' | 'series'
+            showCallouts: true
+        };
+        let activeSumFilter = 'all';
+
+        function switchTab(tab) {
+            const tabSim = document.getElementById('tab-sim');
+            const tabSum = document.getElementById('tab-sum');
+            const btnSim = document.getElementById('tab-btn-sim');
+            const btnSum = document.getElementById('tab-btn-sum');
+
+            if (tab === 'sim') {
+                tabSim.classList.remove('hidden');
+                tabSum.classList.add('hidden');
+                btnSim.className = 'tab-active px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold border border-transparent transition-all flex items-center gap-2 cursor-pointer';
+                btnSum.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-400 hover:text-white border border-transparent transition-all flex items-center gap-2 cursor-pointer';
+            } else {
+                tabSim.classList.add('hidden');
+                tabSum.classList.remove('hidden');
+                btnSum.className = 'tab-active px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold border border-transparent transition-all flex items-center gap-2 cursor-pointer';
+                btnSim.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-400 hover:text-white border border-transparent transition-all flex items-center gap-2 cursor-pointer';
+            }
+        }
+
+        function setMode(mode) {
+            state.mode = mode;
+            const btnMotor = document.getElementById('btn-mode-motor');
+            const btnGen = document.getElementById('btn-mode-gen');
+            if (mode === 'motor') {
+                btnMotor.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all bg-sky-600 text-white shadow cursor-pointer';
+                btnGen.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-400 hover:text-white cursor-pointer';
+            } else {
+                btnGen.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all bg-amber-600 text-white shadow cursor-pointer';
+                btnMotor.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-400 hover:text-white cursor-pointer';
+            }
+            updateSim();
+        }
+
+        function setType(type) {
+            state.type = type;
+            const btnShunt = document.getElementById('btn-type-shunt');
+            const btnSeries = document.getElementById('btn-type-series');
+            const rSlider = document.getElementById('slider-rfield');
+            const rLabel = document.getElementById('lbl-slider-rfield');
+            const rMin = document.getElementById('rfield-min');
+            const rMax = document.getElementById('rfield-max');
+
+            if (type === 'shunt') {
+                btnShunt.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all bg-emerald-600 text-white shadow cursor-pointer';
+                btnSeries.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-400 hover:text-white cursor-pointer';
+                rLabel.innerHTML = '4. Hambatan Medan Shunt (<span class="font-mono text-emerald-400">R<sub>sh</sub></span>)';
+                rSlider.min = 50;
+                rSlider.max = 300;
+                rSlider.step = 5;
+                rSlider.value = 110;
+                rMin.textContent = '50 Ω';
+                rMax.textContent = '300 Ω';
+            } else {
+                btnSeries.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all bg-purple-600 text-white shadow cursor-pointer';
+                btnShunt.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-400 hover:text-white cursor-pointer';
+                rLabel.innerHTML = '4. Hambatan Medan Seri (<span class="font-mono text-purple-400">R<sub>s</sub></span>)';
+                rSlider.min = 0.1;
+                rSlider.max = 2.0;
+                rSlider.step = 0.1;
+                rSlider.value = 0.4;
+                rMin.textContent = '0.1 Ω';
+                rMax.textContent = '2.0 Ω';
+            }
+            updateSim();
+        }
+
+        function toggleCallouts() {
+            state.showCallouts = !state.showCallouts;
+            const groups = document.querySelectorAll('.callout-group');
+            const btn = document.getElementById('btn-toggle-callouts');
+            const dot = document.getElementById('callout-dot');
+
+            groups.forEach(g => {
+                g.style.opacity = state.showCallouts ? '1' : '0';
+                g.style.pointerEvents = state.showCallouts ? 'auto' : 'none';
+            });
+
+            if (state.showCallouts) {
+                btn.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all bg-indigo-600/25 border-indigo-500 text-indigo-300 hover:bg-indigo-600/40 flex items-center gap-2 cursor-pointer';
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-indigo-400';
+            } else {
+                btn.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all bg-slate-900 border-slate-700 text-slate-400 hover:text-white flex items-center gap-2 cursor-pointer';
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-600';
+            }
+        }
+
+        function setSumFilter(cat, el) {
+            activeSumFilter = cat;
+            document.querySelectorAll('.sum-filter-btn').forEach(btn => {
+                btn.className = 'sum-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300 hover:text-white cursor-pointer transition';
+            });
+            el.className = 'sum-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-sky-400 bg-sky-600 text-white cursor-pointer transition';
+            filterSummary();
+        }
+
+        function filterSummary() {
+            const q = document.getElementById('sum-search').value.toLowerCase().trim();
+            document.querySelectorAll('.sum-section').forEach(sec => {
+                const cat = sec.getAttribute('data-cat');
+                const matchCat = (activeSumFilter === 'all' || cat === activeSumFilter);
+                const matchText = (q === '' || sec.innerText.toLowerCase().includes(q));
+                sec.classList.toggle('hidden', !(matchCat && matchText));
+            });
+        }
+        function resetDefaults() {
+            document.getElementById('slider-vt').value = 220;
+            document.getElementById('slider-il').value = 22;
+            document.getElementById('slider-ra').value = 0.5;
+            document.getElementById('slider-rfield').value = state.type === 'shunt' ? 110 : 0.4;
+            document.getElementById('slider-pc').value = 300;
+            document.getElementById('slider-n').value = 1500;
+            document.getElementById('slider-vsikat').value = 2;
+            updateSim();
+        }
+
+        function fmtNum(n, dec = 0) {
+            return n.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+        }
+
+        function updateSim() {
+            const Vt = parseFloat(document.getElementById('slider-vt').value);
+            const IL = parseFloat(document.getElementById('slider-il').value);
+            const Ra = parseFloat(document.getElementById('slider-ra').value);
+            const Rfield = parseFloat(document.getElementById('slider-rfield').value);
+            const Pc = parseFloat(document.getElementById('slider-pc').value);
+            const n = parseFloat(document.getElementById('slider-n').value);
+            const Vsikat = parseFloat(document.getElementById('slider-vsikat').value);
+
+            const isMotor = state.mode === 'motor';
+            const isShunt = state.type === 'shunt';
+
+            // Update label nilai slider
+            document.getElementById('val-vt').textContent = `${Vt} V`;
+            document.getElementById('lbl-slider-il').innerHTML = isMotor
+                ? '2. Arus Sumber (<span class="font-mono text-amber-400">I<sub>L</sub></span>)'
+                : '2. Arus Beban (<span class="font-mono text-amber-400">I<sub>L</sub></span>)';
+            document.getElementById('val-il').textContent = `${IL.toFixed(1)} A`;
+            document.getElementById('val-ra').textContent = `${Ra.toFixed(1)} Ω`;
+            document.getElementById('val-rfield').textContent = isShunt ? `${Rfield} Ω` : `${Rfield.toFixed(1)} Ω`;
+            document.getElementById('val-pc').textContent = `${Pc} W`;
+            document.getElementById('val-n').textContent = `${n} RPM`;
+            document.getElementById('val-vsikat').textContent = `${Vsikat.toFixed(1)} V`;
+
+            // Perhitungan fisika
+            const omega = (2 * Math.PI * n) / 60;
+            let Ia = IL, Ish = 0, E = 0, Pcu_field = 0;
+
+            if (isShunt) {
+                Ish = Vt / Rfield;
+                Pcu_field = Vt * Ish;
+                Ia = isMotor ? Math.max(0, IL - Ish) : (IL + Ish);
+            } else {
+                Ia = IL;
+                Pcu_field = Ia * Ia * Rfield;
+            }
+
+            const Pcu_a = Ia * Ia * Ra;
+            const P_brush = Vsikat * Ia;
+            const Pcu_total = Pcu_a + Pcu_field + P_brush;
+
+            if (isMotor) {
+                E = isShunt ? (Vt - Ia * Ra - Vsikat) : (Vt - Ia * (Ra + Rfield) - Vsikat);
+                if (E < 0) E = 0;
+            } else {
+                E = isShunt ? (Vt + Ia * Ra + Vsikat) : (Vt + Ia * (Ra + Rfield) + Vsikat);
+            }
+
+            const Pd = E * Ia;
+            let Pin = 0, Pout = 0;
+            if (isMotor) {
+                Pin = Vt * IL;
+                Pout = Math.max(0, Pd - Pc);
+            } else {
+                Pout = Vt * IL;
+                Pin = Pd + Pc;
+            }
+
+            const eff = Pin > 0 ? (Pout / Pin) * 100 : 0;
+            const Ta = Pd / omega;
+            const Tshaft = isMotor ? (Pout / omega) : (Pin / omega);
+
+            // Header & Badge
+            document.getElementById('svg-title').textContent = `Skema Rangkaian Ekivalen: ${isMotor ? 'Motor' : 'Generator'} DC ${isShunt ? 'Shunt (Paralel)' : 'Seri'}`;
+            document.getElementById('status-desc').textContent = isMotor
+                ? 'Energi Listrik (Vₜ, Iₗ) ➔ Energi Mekanik (Tₛₕ, n)'
+                : 'Energi Mekanik (Tᵢₙ, n) ➔ Energi Listrik (Vₜ, Iₗ)';
+            document.getElementById('status-dot').className = isMotor
+                ? 'w-3 h-3 rounded-full bg-sky-400 animate-pulse shadow-[0_0_8px_#38bdf8]'
+                : 'w-3 h-3 rounded-full bg-amber-400 animate-pulse shadow-[0_0_8px_#fbbf24]';
+
+            document.getElementById('eq-badge').textContent = isMotor
+                ? (isShunt ? 'Vₜ = Eᵦ + Iₐ·Rₐ + Vₛᵢₖₐₜ' : 'Vₜ = Eᵦ + Iₐ·(Rₐ + Rₛ) + Vₛᵢₖₐₜ')
+                : (isShunt ? 'Eₐ = Vₜ + Iₐ·Rₐ + Vₛᵢₖₐₜ' : 'Eₐ = Vₜ + Iₐ·(Rₐ + Rₛ) + Vₛᵢₖₐₜ');
+
+            // Toggle Shunt / Seri SVG
+            document.getElementById('svg-shunt-group').classList.toggle('hidden', !isShunt);
+            document.getElementById('svg-series-group').classList.toggle('hidden', isShunt);
+
+            // Animasi Putaran & Arah Arus
+            const spinDur = Math.max(0.35, 3.0 - (n / 1200)).toFixed(2) + 's';
+            document.getElementById('rotor-icon-shunt').style.animationDuration = spinDur;
+            document.getElementById('rotor-icon-series').style.animationDuration = spinDur;
+            document.getElementById('phys-rotor').style.animationDuration = spinDur;
+
+            const animClass = isMotor ? 'current-flow-fwd' : 'current-flow-rev';
+            document.getElementById('shunt-anim-il').setAttribute('class', animClass);
+            document.getElementById('shunt-anim-il-bot').setAttribute('class', animClass);
+            document.getElementById('shunt-anim-ia').setAttribute('class', animClass);
+            document.getElementById('series-anim-loop').setAttribute('class', animClass);
+            document.getElementById('series-anim-bot').setAttribute('class', animClass);
+
+            // Label SVG Umum & Shunt
+            const emfSym = isMotor ? 'Eb' : 'Ea';
+            const emfTitle = isMotor ? 'GGL Lawan (Back EMF)' : 'GGL Induksi (Ea)';
+            document.getElementById('lbl-vt-title').textContent = isMotor ? 'Sumber DC (Vt)' : 'Beban DC (Vt)';
+            document.getElementById('lbl-vt-val').textContent = `${Vt.toFixed(1)} V`;
+
+            document.getElementById('lbl-shunt-rsh').textContent = `Rsh = ${Rfield} Ω`;
+            document.getElementById('lbl-shunt-ish').textContent = `Ish = ${Ish.toFixed(2)} A`;
+            document.getElementById('lbl-shunt-pcuf').textContent = `Pcu,sh = ${Pcu_field.toFixed(0)} W`;
+            document.getElementById('lbl-shunt-ra').textContent = `Ra = ${Ra.toFixed(1)} Ω`;
+            document.getElementById('lbl-shunt-pcua').textContent = `Pcu,a = ${Pcu_a.toFixed(0)} W`;
+            document.getElementById('lbl-shunt-ea').textContent = `${emfSym}=${E.toFixed(0)}V`;
+            document.getElementById('lbl-shunt-ea-title').textContent = emfTitle;
+            document.getElementById('lbl-shunt-ea-val').textContent = `${emfSym} = ${E.toFixed(1)} V`;
+            document.getElementById('lbl-shunt-ia-val').textContent = `Ia = ${Ia.toFixed(2)} A`;
+            document.getElementById('lbl-shunt-ia-top').textContent = `Ia = ${Ia.toFixed(2)} A`;
+            document.getElementById('lbl-shunt-vs').textContent = `Vsikat = ${Vsikat.toFixed(1)} V`;
+            document.getElementById('lbl-shunt-il-title').textContent = isMotor ? 'Arus Sumber (IL)' : 'Arus Beban (IL)';
+            document.getElementById('lbl-shunt-il').textContent = `IL = ${IL.toFixed(1)} A`;
+            document.getElementById('lbl-shunt-shaft-t').textContent = `${isMotor ? 'Tsh' : 'Tin'} = ${Tshaft.toFixed(1)} N·m`;
+            document.getElementById('lbl-shunt-shaft-n').textContent = `n = ${n} RPM`;
+
+            // Label SVG Seri
+            document.getElementById('lbl-series-rs').textContent = `Rs = ${Rfield.toFixed(1)} Ω`;
+            document.getElementById('lbl-series-is').textContent = `Is = Ia = ${Ia.toFixed(1)} A`;
+            document.getElementById('lbl-series-pcuf').textContent = `Pcu,s = ${Pcu_field.toFixed(0)} W`;
+            document.getElementById('lbl-series-ra').textContent = `Ra = ${Ra.toFixed(1)} Ω`;
+            document.getElementById('lbl-series-pcua').textContent = `Pcu,a = ${Pcu_a.toFixed(0)} W`;
+            document.getElementById('lbl-series-ea').textContent = `${emfSym}=${E.toFixed(0)}V`;
+            document.getElementById('lbl-series-ea-title').textContent = emfTitle;
+            document.getElementById('lbl-series-ea-val').textContent = `${emfSym} = ${E.toFixed(1)} V`;
+            document.getElementById('lbl-series-ia-val').textContent = `Ia = IL = Is = ${Ia.toFixed(1)} A`;
+            document.getElementById('lbl-series-vs').textContent = `Vsikat = ${Vsikat.toFixed(1)} V`;
+            document.getElementById('lbl-series-il').textContent = `${IL.toFixed(1)} A`;
+            document.getElementById('lbl-series-shaft-t').textContent = `${isMotor ? 'Tsh' : 'Tin'} = ${Tshaft.toFixed(1)} N·m`;
+            document.getElementById('lbl-series-shaft-n').textContent = `n = ${n} RPM`;
+
+            // Footer SVG
+            document.getElementById('svg-footer-n').textContent = `Kecepatan (n): ${n} RPM`;
+            document.getElementById('svg-footer-omega').textContent = `Kecepatan Sudut (ω): ${omega.toFixed(2)} rad/s`;
+            document.getElementById('svg-footer-tsh').textContent = `${isMotor ? 'Torsi Poros (Tsh)' : 'Torsi Input (Tin)'}: ${Tshaft.toFixed(2)} N·m`;
+
+            // Penampang Fisik Mesin DC Callout
+            document.getElementById('phys-ea-txt').textContent = `${emfSym} = ${E.toFixed(1)} V`;
+            document.getElementById('phys-ia-txt').textContent = `Arus Jangkar: Ia = ${Ia.toFixed(1)} A`;
+            document.getElementById('phys-vs-txt').textContent = `Jatuh Tegangan: Vsikat = ${Vsikat.toFixed(1)} V`;
+            document.getElementById('phys-t-txt').textContent = `${isMotor ? 'Tsh' : 'Tin'} = ${Tshaft.toFixed(2)} N·m`;
+            document.getElementById('phys-w-txt').textContent = `ω = ${omega.toFixed(2)} rad/s (${n} RPM)`;
+
+            // KPI Cards
+            document.getElementById('kpi-pin').textContent = `${fmtNum(Pin)} W`;
+            document.getElementById('kpi-pd').textContent = `${fmtNum(Pd)} W`;
+            document.getElementById('kpi-pout').textContent = `${fmtNum(Pout)} W`;
+            document.getElementById('kpi-eff').textContent = `${eff.toFixed(1)}%`;
+            document.getElementById('kpi-ta').textContent = Ta.toFixed(2);
+            document.getElementById('kpi-tsh-label').innerHTML = isMotor ? 'Torsi Poros (T<sub>sh</sub>)' : 'Torsi Input (T<sub>in</sub>)';
+            document.getElementById('kpi-tsh').textContent = Tshaft.toFixed(2);
+            document.getElementById('kpi-omega').textContent = omega.toFixed(2);
+
+            // Power Flow Bars
+            const maxP = Math.max(Pin, 1);
+            const pctCu = Math.min(100, (Pcu_total / maxP) * 100);
+            const pctD = Math.min(100, (Pd / maxP) * 100);
+            const pctC = Math.min(100, (Pc / maxP) * 100);
+            const pctOut = Math.min(100, (Pout / maxP) * 100);
+
+            document.getElementById('pf-subtitle').textContent = isMotor
+                ? 'Alur konversi daya Motor DC: Listrik (Pᵢₙ) ➔ Rugi Tembaga & Sikat ➔ Daya Dalam (P_d) ➔ Rugi Konstan ➔ Mekanik (Pₒᵤₜ)'
+                : 'Alur konversi daya Generator DC: Mekanik (Pᵢₙ) ➔ Rugi Konstan ➔ Daya Dalam (P_d) ➔ Rugi Tembaga & Sikat ➔ Listrik (Pₒᵤₜ)';
+
+            document.getElementById('lbl-pf-in').innerHTML = isMotor
+                ? '1. Daya Input Listrik (P<sub>in</sub> = V<sub>t</sub> · I<sub>L</sub>)'
+                : '1. Daya Input Mekanik (P<sub>in</sub> = P<sub>d</sub> + P<sub>c</sub>)';
+            document.getElementById('lbl-pf-d').innerHTML = `3. Daya Konversi / Dalam (P<sub>d</sub> = ${emfSym} · I<sub>a</sub>)`;
+            document.getElementById('lbl-pf-out').innerHTML = isMotor
+                ? '5. Daya Output Mekanik Poros (P<sub>out</sub>)'
+                : '5. Daya Output Listrik (P<sub>out</sub> = V<sub>t</sub> · I<sub>L</sub>)';
+
+            document.getElementById('val-pf-in').textContent = `${fmtNum(Pin)} W (100.0%)`;
+            document.getElementById('val-pf-cu').textContent = `-${fmtNum(Pcu_total)} W (${pctCu.toFixed(1)}%)`;
+            document.getElementById('val-pf-d').textContent = `${fmtNum(Pd)} W (${pctD.toFixed(1)}%)`;
+            document.getElementById('val-pf-c').textContent = `-${fmtNum(Pc)} W (${pctC.toFixed(1)}%)`;
+            document.getElementById('val-pf-out').textContent = `${fmtNum(Pout)} W (${pctOut.toFixed(1)}%)`;
+
+            document.getElementById('bar-pf-cu').style.width = `${pctCu}%`;
+            document.getElementById('bar-pf-d').style.width = `${pctD}%`;
+            document.getElementById('bar-pf-d').textContent = `${pctD.toFixed(1)}%`;
+            document.getElementById('bar-pf-c').style.width = `${pctC}%`;
+            document.getElementById('bar-pf-out').style.width = `${pctOut}%`;
+            document.getElementById('bar-pf-out').textContent = `${pctOut.toFixed(1)}%`;
+
+            // Efisiensi Maksimum
+            document.getElementById('maxeff-var').textContent = `${Pcu_a.toFixed(1)} W`;
+            document.getElementById('maxeff-const').textContent = `${Pc.toFixed(1)} W`;
+            document.getElementById('maxeff-brush').textContent = `${P_brush.toFixed(1)} W`;
+            document.getElementById('maxeff-field-lbl').innerHTML = isShunt ? 'V<sub>t</sub>·I<sub>sh</sub>' : 'I<sub>a</sub>²·R<sub>s</sub>';
+            document.getElementById('maxeff-field').textContent = `${Pcu_field.toFixed(1)} W`;
+
+            const ratio = Pc > 0 ? Math.abs(Pcu_a - Pc) / Pc : 1;
+            const statusBox = document.getElementById('maxeff-status');
+            if (ratio <= 0.12) {
+                statusBox.className = 'mt-4 p-3 rounded-xl border text-xs font-medium bg-emerald-500/15 border-emerald-500/40 text-emerald-300';
+                statusBox.textContent = '✓ Kondisi EFISIENSI MAKSIMUM tercapai! Rugi Tembaga Variabel (Iₐ²Rₐ) ≈ Rugi Konstan (P꜀).';
+            } else if (Pcu_a < Pc) {
+                statusBox.className = 'mt-4 p-3 rounded-xl border text-xs font-medium bg-amber-500/10 border-amber-500/30 text-amber-300';
+                statusBox.textContent = 'Status: Belum Maksimum (Iₐ²Rₐ < P꜀). Naikkan Arus (Iₗ) untuk mendekati efisiensi maksimum.';
+            } else {
+                statusBox.className = 'mt-4 p-3 rounded-xl border text-xs font-medium bg-rose-500/10 border-rose-500/30 text-rose-300';
+                statusBox.textContent = 'Status: Melewati Puncak (Iₐ²Rₐ > P꜀). Turunkan Arus (Iₗ) untuk efisiensi optimal.';
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            updateSim();
+        });
+    </script>
+</body>
+</html>
